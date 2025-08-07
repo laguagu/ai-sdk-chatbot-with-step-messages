@@ -1,7 +1,8 @@
 "use client"
 
-import { Globe, Send, StopCircle } from "lucide-react"
+import { Globe, Paperclip, Plus, Send, StopCircle } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
+import Image from "next/image"
 import { useCallback, useEffect, useRef, useState } from "react"
 
 import { Textarea } from "@/components/ui/textarea"
@@ -78,15 +79,18 @@ interface AiInputProps {
   onChange: (value: string) => void
   onSubmit: () => void
   onStop?: () => void
+  onFileSelect?: (file: File) => void
   isLoading?: boolean
   disabled?: boolean
 }
+
 
 export default function AiInput({ 
   value, 
   onChange, 
   onSubmit, 
   onStop,
+  onFileSelect,
   isLoading = false, 
   disabled = false 
 }: AiInputProps) {
@@ -95,6 +99,8 @@ export default function AiInput({
     maxHeight: MAX_HEIGHT,
   })
   const [showSearch, setShowSearch] = useState(false)
+  const [imagePreview, setImagePreview] = useState<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const handleSubmit = () => {
     if (value.trim() && !disabled) {
@@ -103,9 +109,59 @@ export default function AiInput({
     }
   }
 
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      setImagePreview(URL.createObjectURL(file))
+      onFileSelect?.(file)
+    }
+  }
+
+  const handleRemoveFile = (e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ""
+    }
+    if (imagePreview) {
+      URL.revokeObjectURL(imagePreview)
+    }
+    setImagePreview(null)
+  }
+
+  useEffect(() => {
+    return () => {
+      if (imagePreview) {
+        URL.revokeObjectURL(imagePreview)
+      }
+    }
+  }, [imagePreview])
+
   return (
     <div className="sticky bottom-0 w-full py-4">
       <div className="relative max-w-3xl border rounded-[22px] border-gray-200 bg-white/80 backdrop-blur-sm p-1 w-full mx-auto shadow-lg">
+        {/* File preview above input */}
+        {imagePreview && (
+          <div className="flex items-center gap-3 mb-3 px-4 pt-4">
+            <div className="relative w-16 h-16 bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden">
+              <Image
+                className="w-full h-full object-cover object-center"
+                src={imagePreview}
+                fill
+                sizes="64px"
+                alt="Selected file preview"
+              />
+              <button
+                onClick={handleRemoveFile}
+                className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white shadow-md rounded-full hover:bg-red-600 transition-colors flex items-center justify-center"
+                title="Poista liite"
+              >
+                <Plus className="w-3 h-3 rotate-45" />
+              </button>
+            </div>
+            <span className="text-xs text-gray-700 truncate max-w-[120px]">Liitetty tiedosto</span>
+          </div>
+        )}
         <div className="relative rounded-2xl border border-gray-100 bg-gray-50/50 flex flex-col">
           <div
             className="overflow-y-auto"
@@ -139,14 +195,35 @@ export default function AiInput({
 
           <div className="h-12 bg-transparent rounded-b-xl">
             <div className="absolute left-3 bottom-3 flex items-center gap-2">
+              <label
+                className={cn(
+                  "cursor-pointer relative rounded-full p-2 transition-colors",
+                  imagePreview
+                    ? "bg-blue-500/15 border border-blue-500 text-blue-600"
+                    : "bg-gray-100 text-gray-500 hover:text-gray-700 hover:bg-gray-200"
+                )}
+              >
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={handleFileChange}
+                  accept="image/*"
+                  className="hidden"
+                  disabled={disabled}
+                />
+                <Paperclip className="w-4 h-4" />
+              </label>
+
               <button
                 type="button"
                 onClick={() => setShowSearch(!showSearch)}
+                disabled={disabled}
                 className={cn(
                   "rounded-full transition-all flex items-center gap-2 px-2 py-1.5 border h-8",
                   showSearch
                     ? "bg-blue-500/15 border-blue-500 text-blue-600"
-                    : "bg-gray-100 border-gray-200 text-gray-500 hover:text-gray-700 hover:bg-gray-200"
+                    : "bg-gray-100 border-gray-200 text-gray-500 hover:text-gray-700 hover:bg-gray-200",
+                  disabled && "opacity-50 cursor-not-allowed"
                 )}
               >
                 <div className="w-4 h-4 flex items-center justify-center flex-shrink-0">
@@ -196,6 +273,7 @@ export default function AiInput({
                 </AnimatePresence>
               </button>
             </div>
+
             <div className="absolute right-3 bottom-3">
               {isLoading ? (
                 <button
